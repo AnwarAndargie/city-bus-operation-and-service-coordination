@@ -1,0 +1,86 @@
+.dashboard {
+  display: grid;
+  gap: 1rem;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.8rem;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.tabs button.active {
+  background: #004f7a;
+  color: #fff;
+}
+
+.panel {
+  background: #fff;
+  border-radius: 12px;
+  padding: 1rem;
+  box-shadow: 0 8px 24px rgba(16, 37, 66, 0.08);
+}
+
+.search-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+input,
+button {
+  padding: 0.55rem;
+  border-radius: 8px;
+  border: 1px solid #c7d6e6;
+}
+
+button {
+  cursor: pointer;
+  background: #005f91;
+  color: #fff;
+  border: 0;
+}
+
+.suggestions {
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.suggestions li {
+  padding: 0.35rem;
+  cursor: pointer;
+}
+
+.result,
+.message {
+  border-top: 1px solid #ebf0f6;
+  padding: 0.6rem 0;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.pref-grid {
+  display: grid;
+  gap: 0.5rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  border-bottom: 1px solid #ebf0f6;
+  text-align: left;
+  padding: 0.5rem;
+}
+
+.error {
+  color: #b82525;
+}

@@ -1,0 +1,130 @@
+<section class="space-y-6">
+  <div class="grid gap-4 md:grid-cols-3">
+    <bus-summary-card title="Pending" [value]="'' + summary().pending" hint="Awaiting first review" />
+    <bus-summary-card title="Under Review" [value]="'' + summary().underReview" hint="Actively being processed" />
+    <bus-summary-card title="Overdue 24h" [value]="'' + summary().overdue" hint="Escalation candidates" />
+  </div>
+
+  <article class="bus-card" *ngIf="section() === 'dashboard'">
+    <h2 class="inline-flex items-center gap-2 text-xl font-semibold text-slate-900"><bus-lucide-icon name="radar" />Dispatcher Operations</h2>
+    <p class="mt-1 text-sm text-slate-600">Process only system-created tasks: approve, reject, return, or batch process with full audit workflow history.</p>
+    <div class="mt-4 grid gap-3 md:grid-cols-4">
+      <div class="rounded-xl bg-slate-100 px-3 py-2 text-sm">Pending</div>
+      <div class="rounded-xl bg-slate-100 px-3 py-2 text-sm">Under Review</div>
+      <div class="rounded-xl bg-slate-100 px-3 py-2 text-sm">Approved / Rejected / Returned</div>
+      <div class="rounded-xl bg-slate-100 px-3 py-2 text-sm">Escalate if over 24h</div>
+    </div>
+  </article>
+
+  <article class="bus-card space-y-4" *ngIf="section() === 'tasks' || section() === 'workflow'">
+    <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+      <div>
+        <h2 class="inline-flex items-center gap-2 text-xl font-semibold text-slate-900"><bus-lucide-icon name="list-checks" />Task Queue</h2>
+        <p class="text-sm text-slate-600">Review dispatcher tasks and process with comment traceability.</p>
+      </div>
+      <div class="w-full md:max-w-md">
+        <label class="grid gap-1 text-sm font-medium text-slate-700">
+          Decision Comment
+          <input class="bus-input" [(ngModel)]="actionComment" placeholder="Review note for actions" />
+        </label>
+      </div>
+    </div>
+
+    <p *ngIf="error()" class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ error() }}</p>
+    <bus-skeleton *ngIf="loading()" [count]="4" />
+
+    <div class="rounded-2xl border border-slate-200 bg-slate-50 p-3" *ngIf="selectedIds().length">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm font-medium text-slate-700">{{ selectedIds().length }} tasks selected</p>
+        <div class="flex gap-2">
+          <button class="bus-btn-primary" (click)="batch('APPROVE')">Batch Approve</button>
+          <button class="bus-btn-secondary" (click)="batch('REJECT')">Batch Reject</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="bus-table-wrap" *ngIf="!loading() && (tasks()?.items?.length ?? 0) > 0">
+      <table class="bus-table">
+        <thead>
+          <tr>
+            <th></th>
+            <th>Task</th>
+            <th>Category</th>
+            <th>Status</th>
+            <th>Deadline</th>
+            <th>Updated</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let task of tasks()?.items">
+            <td><input type="checkbox" [checked]="selectedIds().includes(task.id)" (change)="toggleSelection(task.id, $any($event.target).checked)" /></td>
+            <td class="font-medium text-slate-800">{{ task.title }}</td>
+            <td>{{ task.category }}</td>
+            <td><span [class]="statusClass(task.status)">{{ task.status }}</span></td>
+            <td>{{ deadlineFrom(task) | date: 'short' }}</td>
+            <td>{{ task.updatedAt | date: 'short' }}</td>
+            <td>
+              <div class="bus-action-menu">
+                <button class="bus-action-trigger" type="button" (click)="toggleActionMenu('task-' + task.id)">
+                  <bus-lucide-icon name="ellipsis" [size]="16" />
+                </button>
+                <div class="bus-action-list" *ngIf="openActionMenu() === 'task-' + task.id">
+                  <button type="button" (click)="openTaskDetail(task.id)">View</button>
+                  <button type="button" (click)="approve(task.id)">Approve</button>
+                  <button type="button" (click)="reject(task.id)">Reject</button>
+                  <button type="button" (click)="returnTask(task.id)">Return</button>
+                </div>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="flex items-center justify-between" *ngIf="tasks() as pageData">
+      <p class="text-xs text-slate-500">Page {{ pageData.page }} of {{ pageData.totalPages }} | {{ pageData.total }} records</p>
+      <div class="flex gap-2">
+        <button class="bus-btn-secondary" (click)="changeTasksPage('prev')" [disabled]="pageData.page <= 1">Previous</button>
+        <button class="bus-btn-secondary" (click)="changeTasksPage('next')" [disabled]="pageData.page >= pageData.totalPages">Next</button>
+      </div>
+    </div>
+
+    <p *ngIf="!loading() && (tasks()?.items?.length ?? 0) === 0" class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+      No dispatcher tasks are currently available.
+    </p>
+  </article>
+
+  <bus-modal [open]="detailModalOpen()" title="Task Workflow Progress" (closed)="detailModalOpen.set(false)">
+    <bus-skeleton *ngIf="detailLoading()" [count]="2" [columns]="'1fr'" />
+    <div *ngIf="selectedTaskDetail() as task" class="space-y-5">
+      <div class="rounded-xl bg-slate-50 p-4">
+        <p class="text-sm font-semibold text-slate-800">{{ task.title }}</p>
+        <p class="mt-1 text-xs text-slate-500">{{ task.category }} | Deadline: {{ task.deadlineAt | date: 'medium' }}</p>
+      </div>
+
+      <div>
+        <p class="mb-2 text-xs uppercase tracking-[0.1em] text-slate-500">Workflow State</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="status-badge" [ngClass]="workflowStepClass('PENDING', task.workflowStatus)">Pending</span>
+          <span class="text-slate-400">-></span>
+          <span class="status-badge" [ngClass]="workflowStepClass('UNDER_REVIEW', task.workflowStatus)">Under Review</span>
+          <span class="text-slate-400">-></span>
+          <span class="status-badge" [ngClass]="workflowStepClass('APPROVED', task.workflowStatus)">Approved</span>
+          <span class="status-badge" [ngClass]="workflowStepClass('REJECTED', task.workflowStatus)">Rejected</span>
+          <span class="status-badge" [ngClass]="workflowStepClass('RETURNED', task.workflowStatus)">Returned</span>
+        </div>
+      </div>
+
+      <div>
+        <p class="mb-2 text-xs uppercase tracking-[0.1em] text-slate-500">History Timeline</p>
+        <ol class="space-y-3">
+          <li *ngFor="let step of task.history" class="rounded-xl border border-slate-200 bg-white p-3 text-sm">
+            <p class="font-medium text-slate-800">{{ step.action }}: {{ step.fromState }} -> {{ step.toState }}</p>
+            <p class="text-xs text-slate-500">{{ step.createdAt | date: 'medium' }}</p>
+            <p class="mt-1 text-xs text-slate-600" *ngIf="step.comment">{{ step.comment }}</p>
+          </li>
+        </ol>
+      </div>
+    </div>
+  </bus-modal>
+</section>

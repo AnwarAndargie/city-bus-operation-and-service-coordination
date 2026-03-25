@@ -1,0 +1,28 @@
+<section class="grid min-h-screen place-items-center px-4 py-10">
+  <div class="w-full max-w-md rounded-3xl border border-slate-200 bg-white/95 p-8 shadow-2xl backdrop-blur">
+    <div class="mb-7 flex items-center gap-4">
+      <div class="grid h-14 w-14 place-items-center rounded-2xl bg-blue-700 text-lg font-bold text-white shadow-md">BN</div>
+      <div>
+        <p class="text-xs uppercase tracking-[0.12em] text-slate-500">Urban Mobility</p>
+        <h1 class="text-2xl font-semibold text-slate-900">BusNexus Sign In</h1>
+      </div>
+    </div>
+
+    <form class="grid gap-4" (ngSubmit)="submit()">
+      <label class="grid gap-1 text-sm font-medium text-slate-700">
+        Username
+        <input class="bus-input" name="username" [(ngModel)]="username" required placeholder="passenger01 / dispatcher01 / admin01" />
+      </label>
+
+      <label class="grid gap-1 text-sm font-medium text-slate-700">
+        Password
+        <input class="bus-input" name="password" type="password" [(ngModel)]="password" minlength="8" required placeholder="password" />
+      </label>
+
+      <button class="bus-btn-primary mt-2 w-full" type="submit" [disabled]="loading()">{{ loading() ? 'Signing in...' : 'Sign in' }}</button>
+
+      <p class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700" *ngIf="error()">{{ error() }}</p>
+      <p class="text-xs text-slate-500">Demo accounts use password: <strong>password</strong></p>
+    </form>
+  </div>
+</section>

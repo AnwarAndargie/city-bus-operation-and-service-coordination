@@ -1,0 +1,42 @@
+.login-wrap {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+  background: radial-gradient(circle at 20% 20%, #dff4ff, #eff4ff 40%, #f9fbff 100%);
+}
+
+.login-card {
+  width: min(420px, 100%);
+  display: grid;
+  gap: 1rem;
+  padding: 1.5rem;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 16px 40px rgba(16, 37, 66, 0.12);
+}
+
+label {
+  display: grid;
+  gap: 0.35rem;
+  color: #17365f;
+}
+
+input {
+  padding: 0.65rem;
+  border-radius: 8px;
+  border: 1px solid #bfd1e3;
+}
+
+button {
+  padding: 0.7rem 1rem;
+  border: 0;
+  border-radius: 8px;
+  background: #00679f;
+  color: #fff;
+  cursor: pointer;
+}
+
+.error {
+  color: #ad1d1d;
+}

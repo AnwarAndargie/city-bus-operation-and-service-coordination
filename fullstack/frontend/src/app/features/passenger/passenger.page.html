@@ -1,0 +1,245 @@
+<section class="space-y-6">
+  <div class="grid gap-4 md:grid-cols-3">
+    <bus-summary-card title="Search Results Indexed" [value]="'' + summaryCards().results" hint="From your latest query" />
+    <bus-summary-card title="My Reservations" [value]="'' + summaryCards().reservations" hint="Active and past bookings" />
+    <bus-summary-card title="Unread Messages" [value]="'' + summaryCards().unread" hint="In-platform notifications" />
+  </div>
+
+  <article class="bus-card" *ngIf="section() === 'dashboard'">
+    <h2 class="inline-flex items-center gap-2 text-xl font-semibold text-slate-900"><bus-lucide-icon name="route" />Passenger Journey</h2>
+    <p class="mt-1 text-sm text-slate-600">Search routes and stops, optionally reserve/check-in, adjust preferences, and manage messages in one streamlined flow.</p>
+    <ol class="mt-4 grid gap-3 text-sm text-slate-700 md:grid-cols-5">
+      <li class="rounded-xl bg-slate-100 px-3 py-2 font-medium">1. Search</li>
+      <li class="rounded-xl bg-slate-100 px-3 py-2 font-medium">2. Results</li>
+      <li class="rounded-xl bg-slate-100 px-3 py-2 font-medium">3. Reserve / Check-in</li>
+      <li class="rounded-xl bg-slate-100 px-3 py-2 font-medium">4. Preferences</li>
+      <li class="rounded-xl bg-slate-100 px-3 py-2 font-medium">5. Message Center</li>
+    </ol>
+  </article>
+
+  <article class="bus-card space-y-4" *ngIf="section() === 'search'">
+    <div>
+      <h2 class="inline-flex items-center gap-2 text-xl font-semibold text-slate-900"><bus-lucide-icon name="search" />Route & Stop Search</h2>
+      <p class="text-sm text-slate-600">Search by route number, stop name, keyword, pinyin, or initial letters.</p>
+    </div>
+
+    <div class="relative flex flex-col gap-3 md:flex-row">
+      <input class="bus-input" [(ngModel)]="query" (ngModelChange)="onQueryInput()" placeholder="Try: central, 12, zxyz" />
+      <button class="bus-btn-primary" (click)="runSearch()" [disabled]="searchLoading()">{{ searchLoading() ? 'Searching...' : 'Search' }}</button>
+
+      <ul class="absolute top-12 z-20 max-h-64 w-full overflow-auto rounded-xl border border-slate-200 bg-white shadow-lg md:w-[calc(100%-10rem)]" *ngIf="suggestions().length">
+        <li
+          *ngFor="let suggestion of suggestions()"
+          class="cursor-pointer border-b border-slate-100 px-3 py-2 text-sm hover:bg-blue-50"
+          (click)="useSuggestion(suggestion)"
+        >
+          <span class="font-medium text-slate-800">{{ suggestion.display }}</span>
+          <span class="ml-2 text-xs uppercase tracking-[0.08em] text-slate-500">{{ suggestion.matchedBy }}</span>
+        </li>
+      </ul>
+    </div>
+
+    <p *ngIf="searchError()" class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ searchError() }}</p>
+
+    <bus-skeleton *ngIf="searchLoading()" [count]="4" />
+
+    <div class="bus-table-wrap" *ngIf="!searchLoading() && (results()?.items?.length ?? 0) > 0">
+      <table class="bus-table">
+        <thead>
+          <tr>
+            <th>Stop</th>
+            <th>Routes</th>
+            <th>Frequency Priority</th>
+            <th>Stop Popularity</th>
+            <th>Final Score</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of results()?.items">
+            <td class="font-medium text-slate-800">{{ item.stopName }}</td>
+            <td>{{ item.routeNumbers.join(', ') }}</td>
+            <td>{{ item.frequencyPriority }}</td>
+            <td>{{ item.stopPopularity }}</td>
+            <td><span class="status-badge status-under-review">{{ item.finalScore }}</span></td>
+            <td>
+              <div class="bus-action-menu">
+                <button class="bus-action-trigger" type="button" (click)="toggleActionMenu('search-' + item.stopId)">
+                  <bus-lucide-icon name="ellipsis" [size]="16" />
+                </button>
+                <div class="bus-action-list" *ngIf="openActionMenu() === 'search-' + item.stopId">
+                  <button type="button" (click)="openReserve(item)">Reserve / Check-in</button>
+                </div>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="flex items-center justify-between" *ngIf="results() as pageData">
+      <p class="text-xs text-slate-500">Page {{ pageData.page }} of {{ pageData.totalPages }} | {{ pageData.total }} records</p>
+      <div class="flex gap-2">
+        <button class="bus-btn-secondary" (click)="changeSearchPage('prev')" [disabled]="pageData.page <= 1">Previous</button>
+        <button class="bus-btn-secondary" (click)="changeSearchPage('next')" [disabled]="pageData.page >= pageData.totalPages">Next</button>
+      </div>
+    </div>
+
+    <p *ngIf="!searchLoading() && (results()?.items?.length ?? 0) === 0" class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+      No records yet. Run a search to view route-stop options.
+    </p>
+  </article>
+
+  <article class="bus-card" *ngIf="section() === 'reservations'">
+    <h2 class="inline-flex items-center gap-2 text-xl font-semibold text-slate-900"><bus-lucide-icon name="calendar-check-2" />My Reservations</h2>
+    <p class="mb-4 text-sm text-slate-600">Track your reserve/check-in records and scheduled start times.</p>
+
+    <bus-skeleton *ngIf="reservationsLoading()" [count]="3" />
+
+    <div class="bus-table-wrap" *ngIf="!reservationsLoading() && (reservations()?.items?.length ?? 0) > 0">
+      <table class="bus-table">
+        <thead>
+          <tr>
+            <th>Route</th>
+            <th>Stop</th>
+            <th>Scheduled Start</th>
+            <th>Status</th>
+            <th>Created</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let reservation of reservations()?.items">
+            <td class="font-medium text-slate-800">{{ reservation.routeNumber }}</td>
+            <td>{{ reservation.stopName }}</td>
+            <td>{{ reservation.scheduledStartTime | date: 'medium' }}</td>
+            <td><span [class]="statusClass(reservation.status)">{{ reservation.status }}</span></td>
+            <td>{{ reservation.createdAt | date: 'short' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="flex items-center justify-between" *ngIf="reservations() as pageData">
+      <p class="text-xs text-slate-500">Page {{ pageData.page }} of {{ pageData.totalPages }} | {{ pageData.total }} records</p>
+      <div class="flex gap-2">
+        <button class="bus-btn-secondary" (click)="changeReservationsPage('prev')" [disabled]="pageData.page <= 1">Previous</button>
+        <button class="bus-btn-secondary" (click)="changeReservationsPage('next')" [disabled]="pageData.page >= pageData.totalPages">Next</button>
+      </div>
+    </div>
+
+    <p *ngIf="!reservationsLoading() && (reservations()?.items?.length ?? 0) === 0" class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+      No reservations found. Use Search and click Reserve / Check-in.
+    </p>
+  </article>
+
+  <article class="bus-card" *ngIf="section() === 'preferences'">
+    <h2 class="inline-flex items-center gap-2 text-xl font-semibold text-slate-900"><bus-lucide-icon name="settings-2" />Notification Preferences</h2>
+    <p class="mb-4 text-sm text-slate-600">All alerts are in-platform and respect your DND period.</p>
+
+    <p *ngIf="prefError()" class="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ prefError() }}</p>
+
+    <div class="grid gap-4 md:grid-cols-2" *ngIf="preference() as pref">
+      <label class="bus-card !p-4">
+        <span class="text-sm font-medium text-slate-700">Notifications Enabled</span>
+        <input class="mt-2" type="checkbox" [(ngModel)]="pref.enabled" />
+      </label>
+
+      <label class="bus-card !p-4">
+        <span class="text-sm font-medium text-slate-700">Do Not Disturb</span>
+        <input class="mt-2" type="checkbox" [(ngModel)]="pref.dndEnabled" />
+      </label>
+
+      <label class="grid gap-1 text-sm font-medium text-slate-700">
+        DND Start
+        <input class="bus-input" type="time" [(ngModel)]="pref.dndStart" />
+      </label>
+
+      <label class="grid gap-1 text-sm font-medium text-slate-700">
+        DND End
+        <input class="bus-input" type="time" [(ngModel)]="pref.dndEnd" />
+      </label>
+
+      <label class="grid gap-1 text-sm font-medium text-slate-700 md:col-span-2">
+        Reminder Lead Time (minutes)
+        <input class="bus-input" type="number" min="1" [(ngModel)]="pref.remindBeforeMinutes" />
+      </label>
+    </div>
+
+    <button class="bus-btn-primary mt-4" (click)="savePreference()" [disabled]="prefLoading()">{{ prefLoading() ? 'Saving...' : 'Save Preferences' }}</button>
+  </article>
+
+  <article class="bus-card" *ngIf="section() === 'messages'">
+    <h2 class="inline-flex items-center gap-2 text-xl font-semibold text-slate-900"><bus-lucide-icon name="mail" />Message Center</h2>
+    <p class="mb-4 text-sm text-slate-600">Review reminders, reservation messages, and workflow updates.</p>
+
+    <p *ngIf="messagesError()" class="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ messagesError() }}</p>
+    <bus-skeleton *ngIf="messagesLoading()" [count]="4" />
+
+    <div class="bus-table-wrap" *ngIf="!messagesLoading() && (messages()?.items?.length ?? 0) > 0">
+      <table class="bus-table">
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Event Type</th>
+            <th>Status</th>
+            <th>Created</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let message of messages()?.items">
+            <td class="font-medium text-slate-800">{{ message.title }}</td>
+            <td>{{ message.eventType }}</td>
+            <td><span [class]="statusClass(message.status)">{{ message.status }}</span></td>
+            <td>{{ message.createdAt | date: 'short' }}</td>
+            <td>
+              <div class="bus-action-menu">
+                <button class="bus-action-trigger" type="button" (click)="toggleActionMenu('message-' + message.id)">
+                  <bus-lucide-icon name="ellipsis" [size]="16" />
+                </button>
+                <div class="bus-action-list" *ngIf="openActionMenu() === 'message-' + message.id">
+                  <button type="button" (click)="openMessage(message)">View</button>
+                  <button type="button" *ngIf="message.status !== 'READ'" (click)="markRead(message.id)">Mark Read</button>
+                </div>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="flex items-center justify-between" *ngIf="messages() as pageData">
+      <p class="text-xs text-slate-500">Page {{ pageData.page }} of {{ pageData.totalPages }} | {{ pageData.total }} records</p>
+      <div class="flex gap-2">
+        <button class="bus-btn-secondary" (click)="changeMessagesPage('prev')" [disabled]="pageData.page <= 1">Previous</button>
+        <button class="bus-btn-secondary" (click)="changeMessagesPage('next')" [disabled]="pageData.page >= pageData.totalPages">Next</button>
+      </div>
+    </div>
+
+    <p *ngIf="!messagesLoading() && (messages()?.items?.length ?? 0) === 0" class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+      No messages available for this account.
+    </p>
+  </article>
+
+  <bus-modal [open]="reserveModalOpen()" title="Confirm Reservation" (closed)="reserveModalOpen.set(false)">
+    <div *ngIf="selectedResult() as item" class="space-y-4">
+      <div class="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">
+        <p><strong>Stop:</strong> {{ item.stopName }}</p>
+        <p><strong>Route:</strong> {{ item.routeNumbers[0] }}</p>
+      </div>
+      <label class="grid gap-1 text-sm font-medium text-slate-700">
+        Scheduled Start Time
+        <input class="bus-input" type="datetime-local" [(ngModel)]="reservationTime" />
+      </label>
+      <div class="flex justify-end gap-2">
+        <button class="bus-btn-secondary" (click)="reserveModalOpen.set(false)">Cancel</button>
+        <button class="bus-btn-primary" (click)="reserve()">Reserve</button>
+      </div>
+    </div>
+  </bus-modal>
+
+  <bus-modal [open]="messageModalOpen()" title="Message Detail" (closed)="messageModalOpen.set(false)">
+    <div *ngIf="selectedMessage() as message" class="space-y-3">
+      <h3 class="text-lg font-semibold text-slate-900">{{ message.title }}</h3>
+      <p class="text-sm text-slate-700">{{ message.content }}</p>
+      <div class="text-xs text-slate-500">{{ message.eventType }} | {{ message.createdAt | date: 'medium' }}</div>
+    </div>
+  </bus-modal>
+</section>

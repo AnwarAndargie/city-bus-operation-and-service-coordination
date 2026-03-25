@@ -1,0 +1,78 @@
+.shell-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.8rem 1rem;
+  background: linear-gradient(90deg, #e8f4ff, #f8fbff);
+  border-bottom: 1px solid #cde0f3;
+}
+
+.shell-topbar h1 {
+  margin: 0;
+  color: #12355f;
+  font-size: 1.05rem;
+}
+
+.shell-topbar button {
+  border: 1px solid #bad2e5;
+  border-radius: 8px;
+  padding: 0.4rem 0.65rem;
+  color: #12355f;
+  background: #fff;
+  text-decoration: none;
+}
+
+.shell-topbar button {
+  background: #00679f;
+  color: #fff;
+  border: 0;
+}
+
+.shell-main {
+  min-height: calc(100vh - 60px);
+  padding: 1rem;
+  background: linear-gradient(180deg, #f4f8fd, #ecf4fc);
+}
+
+.shell-layout {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  min-height: calc(100vh - 60px);
+}
+
+.sidebar {
+  border-right: 1px solid #d2e3f2;
+  background: #f9fcff;
+  padding: 1rem;
+}
+
+.sidebar h3 {
+  margin-top: 0;
+  color: #15406d;
+}
+
+.sidebar nav {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.sidebar a {
+  background: #fff;
+  border: 1px solid #c1d5e8;
+  border-radius: 8px;
+  padding: 0.5rem 0.65rem;
+  text-decoration: none;
+  color: #12355f;
+}
+
+@media (max-width: 900px) {
+  .shell-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    border-right: 0;
+    border-bottom: 1px solid #d2e3f2;
+  }
+}

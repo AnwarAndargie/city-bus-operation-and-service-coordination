@@ -1,0 +1,15 @@
+<section class="pointer-events-none fixed right-4 top-4 z-[120] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-3">
+  <article
+    *ngFor="let toast of toastService.toasts()"
+    class="pointer-events-auto rounded-xl border px-4 py-3 shadow-lg backdrop-blur-sm"
+    [ngClass]="classFor(toast.type)"
+  >
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <p class="text-sm font-semibold">{{ toast.title }}</p>
+        <p *ngIf="toast.detail" class="mt-1 text-xs opacity-90">{{ toast.detail }}</p>
+      </div>
+      <button class="text-xs font-semibold opacity-75 hover:opacity-100" (click)="toastService.dismiss(toast.id)">Close</button>
+    </div>
+  </article>
+</section>

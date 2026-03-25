@@ -1,0 +1,254 @@
+<section class="space-y-6">
+  <div class="grid gap-4 md:grid-cols-3">
+    <bus-summary-card title="Templates" [value]="'' + summary().templates" hint="Active notification templates" />
+    <bus-summary-card title="Dictionaries" [value]="'' + summary().dictionaries" hint="Normalization entries" />
+    <bus-summary-card title="Integration Jobs" [value]="'' + summary().jobs" hint="Import execution history" />
+  </div>
+
+  <p *ngIf="error()" class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ error() }}</p>
+  <bus-skeleton *ngIf="loading()" [count]="4" />
+
+  <article class="bus-card" *ngIf="section() === 'dashboard'">
+    <h2 class="inline-flex items-center gap-2 text-xl font-semibold text-slate-900"><bus-lucide-icon name="shield-check" />Administration Control Center</h2>
+    <p class="mt-1 text-sm text-slate-600">Manage templates, sorting weights, dictionaries, and integration imports with dispatcher approval workflows.</p>
+  </article>
+
+  <article class="bus-card space-y-4" *ngIf="section() === 'templates'">
+    <div class="flex items-center justify-between gap-3">
+      <div>
+        <h2 class="inline-flex items-center gap-2 text-xl font-semibold text-slate-900"><bus-lucide-icon name="files" />Notification Templates</h2>
+        <p class="text-sm text-slate-600">Create and maintain in-platform message templates.</p>
+      </div>
+      <button class="bus-btn-primary" (click)="openCreateTemplate()">Add New</button>
+    </div>
+
+    <div class="bus-table-wrap" *ngIf="pagedTemplates().items.length">
+      <table class="bus-table">
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Title</th>
+            <th>Sensitivity</th>
+            <th>Enabled</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let template of pagedTemplates().items">
+            <td class="font-semibold text-slate-900">{{ template.code }}</td>
+            <td>{{ template.title }}</td>
+            <td>{{ template.sensitivityLevel }}</td>
+            <td>{{ template.enabled ? 'Yes' : 'No' }}</td>
+            <td>
+              <div class="bus-action-menu">
+                <button class="bus-action-trigger" type="button" (click)="toggleActionMenu('template-' + template.id)">
+                  <bus-lucide-icon name="ellipsis" [size]="16" />
+                </button>
+                <div class="bus-action-list" *ngIf="openActionMenu() === 'template-' + template.id">
+                  <button type="button" (click)="openEditTemplate(template)">Edit</button>
+                  <button type="button" (click)="deleteTemplate(template.id)">Delete</button>
+                </div>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="flex items-center justify-between" *ngIf="pagedTemplates() as pageData">
+      <p class="text-xs text-slate-500">Page {{ pageData.page }} of {{ pageData.totalPages }} | {{ pageData.total }} records</p>
+      <div class="flex gap-2">
+        <button class="bus-btn-secondary" (click)="changeTemplatePage('prev')" [disabled]="pageData.page <= 1">Previous</button>
+        <button class="bus-btn-secondary" (click)="changeTemplatePage('next')" [disabled]="pageData.page >= pageData.totalPages">Next</button>
+      </div>
+    </div>
+  </article>
+
+  <article class="bus-card space-y-4" *ngIf="section() === 'weights'">
+    <h2 class="inline-flex items-center gap-2 text-xl font-semibold text-slate-900"><bus-lucide-icon name="sliders-horizontal" />Sorting Weights</h2>
+    <p class="text-sm text-slate-600">Formula: finalScore = (frequencyPriority x frequencyWeight) + (stopPopularity x popularityWeight).</p>
+
+    <div class="grid gap-4 md:grid-cols-3">
+      <label class="grid gap-1 text-sm font-medium text-slate-700">
+        Frequency Weight
+        <input class="bus-input" type="number" min="0" step="0.01" [(ngModel)]="sortingForm.frequencyPriorityWeight" />
+      </label>
+      <label class="grid gap-1 text-sm font-medium text-slate-700">
+        Popularity Weight
+        <input class="bus-input" type="number" min="0" step="0.01" [(ngModel)]="sortingForm.stopPopularityWeight" />
+      </label>
+      <label class="grid gap-1 text-sm font-medium text-slate-700">
+        Comment
+        <input class="bus-input" [(ngModel)]="sortingForm.versionComment" />
+      </label>
+    </div>
+    <button class="bus-btn-primary" (click)="saveWeights()">Save Weights</button>
+
+    <div class="bus-table-wrap" *ngIf="pagedSorting().items.length">
+      <table class="bus-table">
+        <thead>
+          <tr>
+            <th>Frequency</th>
+            <th>Popularity</th>
+            <th>Comment</th>
+            <th>Active</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let weight of pagedSorting().items">
+            <td>{{ weight.frequencyPriorityWeight }}</td>
+            <td>{{ weight.stopPopularityWeight }}</td>
+            <td>{{ weight.versionComment }}</td>
+            <td>{{ weight.active ? 'Yes' : 'No' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="flex items-center justify-between" *ngIf="pagedSorting() as pageData">
+      <p class="text-xs text-slate-500">Page {{ pageData.page }} of {{ pageData.totalPages }} | {{ pageData.total }} records</p>
+      <div class="flex gap-2">
+        <button class="bus-btn-secondary" (click)="changeSortingPage('prev')" [disabled]="pageData.page <= 1">Previous</button>
+        <button class="bus-btn-secondary" (click)="changeSortingPage('next')" [disabled]="pageData.page >= pageData.totalPages">Next</button>
+      </div>
+    </div>
+  </article>
+
+  <article class="bus-card space-y-4" *ngIf="section() === 'dictionaries'">
+    <div class="flex items-center justify-between gap-3">
+      <div>
+        <h2 class="inline-flex items-center gap-2 text-xl font-semibold text-slate-900"><bus-lucide-icon name="book-a" />Dictionary Entries</h2>
+        <p class="text-sm text-slate-600">Manage cleaning and normalization dictionaries.</p>
+      </div>
+      <button class="bus-btn-primary" (click)="openCreateDictionary()">Add New</button>
+    </div>
+
+    <div class="bus-table-wrap" *ngIf="pagedDictionaries().items.length">
+      <table class="bus-table">
+        <thead>
+          <tr>
+            <th>Type</th>
+            <th>Key</th>
+            <th>Value</th>
+            <th>Enabled</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of pagedDictionaries().items">
+            <td>{{ item.dictionaryType }}</td>
+            <td>{{ item.dictionaryKey }}</td>
+            <td>{{ item.dictionaryValue }}</td>
+            <td>{{ item.enabled ? 'Yes' : 'No' }}</td>
+            <td>
+              <div class="bus-action-menu">
+                <button class="bus-action-trigger" type="button" (click)="toggleActionMenu('dictionary-' + item.id)">
+                  <bus-lucide-icon name="ellipsis" [size]="16" />
+                </button>
+                <div class="bus-action-list" *ngIf="openActionMenu() === 'dictionary-' + item.id">
+                  <button type="button" (click)="openEditDictionary(item)">Edit</button>
+                  <button type="button" (click)="deleteDictionary(item.id)">Delete</button>
+                </div>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="flex items-center justify-between" *ngIf="pagedDictionaries() as pageData">
+      <p class="text-xs text-slate-500">Page {{ pageData.page }} of {{ pageData.totalPages }} | {{ pageData.total }} records</p>
+      <div class="flex gap-2">
+        <button class="bus-btn-secondary" (click)="changeDictionaryPage('prev')" [disabled]="pageData.page <= 1">Previous</button>
+        <button class="bus-btn-secondary" (click)="changeDictionaryPage('next')" [disabled]="pageData.page >= pageData.totalPages">Next</button>
+      </div>
+    </div>
+  </article>
+
+  <article class="bus-card space-y-4" *ngIf="section() === 'integration'">
+    <h2 class="inline-flex items-center gap-2 text-xl font-semibold text-slate-900"><bus-lucide-icon name="database-backup" />Integration Import</h2>
+    <p class="text-sm text-slate-600">Trigger route-stop import manually as Admin. Import changes and abnormal cleaning results auto-create dispatcher tasks.</p>
+
+    <div class="grid gap-4 md:grid-cols-4">
+      <label class="grid gap-1 text-sm font-medium text-slate-700">
+        Source Type
+        <select class="bus-select" [(ngModel)]="importForm.sourceType">
+          <option value="JSON">JSON</option>
+          <option value="HTML">HTML</option>
+        </select>
+      </label>
+      <label class="grid gap-1 text-sm font-medium text-slate-700 md:col-span-3">
+        Payload
+        <input class="bus-input" [(ngModel)]="importForm.payload" placeholder="Paste payload or payload reference" />
+      </label>
+    </div>
+    <button class="bus-btn-primary" (click)="runImport()">Run Import</button>
+
+    <div class="bus-table-wrap" *ngIf="(jobs()?.items?.length ?? 0) > 0">
+      <table class="bus-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Source</th>
+            <th>Status</th>
+            <th>Changes</th>
+            <th>Abnormal Cleaning</th>
+            <th>Updated</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let job of jobs()?.items">
+            <td class="font-semibold text-slate-900">{{ job.id }}</td>
+            <td>{{ job.sourceType }}</td>
+            <td><span [class]="statusClass(job.status)">{{ job.status }}</span></td>
+            <td>{{ job.changesDetected ? 'Yes' : 'No' }}</td>
+            <td>{{ job.abnormalCleaningDetected ? 'Yes' : 'No' }}</td>
+            <td>{{ job.updatedAt | date: 'short' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="flex items-center justify-between" *ngIf="jobs() as pageData">
+      <p class="text-xs text-slate-500">Page {{ pageData.page }} of {{ pageData.totalPages }} | {{ pageData.total }} records</p>
+      <div class="flex gap-2">
+        <button class="bus-btn-secondary" (click)="changeJobsPage('prev')" [disabled]="pageData.page <= 1">Previous</button>
+        <button class="bus-btn-secondary" (click)="changeJobsPage('next')" [disabled]="pageData.page >= pageData.totalPages">Next</button>
+      </div>
+    </div>
+  </article>
+
+  <bus-modal [open]="templateModalOpen()" [title]="editingTemplateId ? 'Edit Template' : 'Create Template'" (closed)="templateModalOpen.set(false)">
+    <div class="grid gap-3">
+      <label class="grid gap-1 text-sm font-medium text-slate-700">Code <input class="bus-input" [(ngModel)]="templateForm.code" /></label>
+      <label class="grid gap-1 text-sm font-medium text-slate-700">Title <input class="bus-input" [(ngModel)]="templateForm.title" /></label>
+      <label class="grid gap-1 text-sm font-medium text-slate-700">Body <textarea class="bus-input min-h-24" [(ngModel)]="templateForm.body"></textarea></label>
+      <label class="grid gap-1 text-sm font-medium text-slate-700">
+        Sensitivity
+        <select class="bus-select" [(ngModel)]="templateForm.sensitivityLevel">
+          <option value="LOW">LOW</option>
+          <option value="MEDIUM">MEDIUM</option>
+          <option value="HIGH">HIGH</option>
+        </select>
+      </label>
+      <label class="inline-flex items-center gap-2 text-sm text-slate-700">
+        <input type="checkbox" [(ngModel)]="templateForm.enabled" /> Enabled
+      </label>
+      <div class="flex justify-end gap-2">
+        <button class="bus-btn-secondary" (click)="templateModalOpen.set(false)">Cancel</button>
+        <button class="bus-btn-primary" (click)="saveTemplate()">Save</button>
+      </div>
+    </div>
+  </bus-modal>
+
+  <bus-modal [open]="dictionaryModalOpen()" [title]="editingDictionaryId ? 'Edit Dictionary' : 'Create Dictionary'" (closed)="dictionaryModalOpen.set(false)">
+    <div class="grid gap-3">
+      <label class="grid gap-1 text-sm font-medium text-slate-700">Type <input class="bus-input" [(ngModel)]="dictionaryForm.dictionaryType" /></label>
+      <label class="grid gap-1 text-sm font-medium text-slate-700">Key <input class="bus-input" [(ngModel)]="dictionaryForm.dictionaryKey" /></label>
+      <label class="grid gap-1 text-sm font-medium text-slate-700">Value <input class="bus-input" [(ngModel)]="dictionaryForm.dictionaryValue" /></label>
+      <label class="inline-flex items-center gap-2 text-sm text-slate-700">
+        <input type="checkbox" [(ngModel)]="dictionaryForm.enabled" /> Enabled
+      </label>
+      <div class="flex justify-end gap-2">
+        <button class="bus-btn-secondary" (click)="dictionaryModalOpen.set(false)">Cancel</button>
+        <button class="bus-btn-primary" (click)="saveDictionary()">Save</button>
+      </div>
+    </div>
+  </bus-modal>
+</section>
