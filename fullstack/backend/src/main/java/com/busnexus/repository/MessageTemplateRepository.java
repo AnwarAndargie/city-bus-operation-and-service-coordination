@@ -1,0 +1,10 @@
+package com.busnexus.repository;
+
+import com.busnexus.entity.MessageTemplateEntity;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.Optional;
+
+public interface MessageTemplateRepository extends JpaRepository<MessageTemplateEntity, Long> {
+    Optional<MessageTemplateEntity> findByCode(String code);
+}

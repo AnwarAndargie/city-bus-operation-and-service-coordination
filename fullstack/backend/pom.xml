@@ -26,9 +26,11 @@
 		<tag/>
 		<url/>
 	</scm>
-	<properties>
-		<java.version>21</java.version>
-	</properties>
+ <properties>
+  <java.version>21</java.version>
+  <testcontainers.version>1.21.0</testcontainers.version>
+  <skipUnitTests>false</skipUnitTests>
+ </properties>
 	<dependencies>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -50,6 +52,18 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-web</artifactId>
 		</dependency>
+		<dependency>
+			<groupId>org.flywaydb</groupId>
+			<artifactId>flyway-core</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.flywaydb</groupId>
+			<artifactId>flyway-database-postgresql</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-crypto</artifactId>
+		</dependency>
 
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -67,20 +81,72 @@
 			<artifactId>spring-boot-starter-test</artifactId>
 			<scope>test</scope>
 		</dependency>
-		<dependency>
-			<groupId>org.springframework.amqp</groupId>
-			<artifactId>spring-rabbit-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-	</dependencies>
+  <dependency>
+   <groupId>org.springframework.amqp</groupId>
+   <artifactId>spring-rabbit-test</artifactId>
+   <scope>test</scope>
+  </dependency>
+  <dependency>
+   <groupId>org.junit.platform</groupId>
+   <artifactId>junit-platform-launcher</artifactId>
+   <scope>test</scope>
+  </dependency>
+  <dependency>
+   <groupId>org.testcontainers</groupId>
+   <artifactId>junit-jupiter</artifactId>
+   <version>${testcontainers.version}</version>
+   <scope>test</scope>
+  </dependency>
+  <dependency>
+   <groupId>org.testcontainers</groupId>
+   <artifactId>postgresql</artifactId>
+   <version>${testcontainers.version}</version>
+   <scope>test</scope>
+  </dependency>
+  <dependency>
+   <groupId>org.testcontainers</groupId>
+   <artifactId>rabbitmq</artifactId>
+   <version>${testcontainers.version}</version>
+   <scope>test</scope>
+  </dependency>
+ </dependencies>
 
-	<build>
-		<plugins>
-			<plugin>
-				<groupId>org.springframework.boot</groupId>
-				<artifactId>spring-boot-maven-plugin</artifactId>
-			</plugin>
-		</plugins>
-	</build>
+ <build>
+  <plugins>
+   <plugin>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-maven-plugin</artifactId>
+   </plugin>
+   <plugin>
+    <groupId>org.apache.maven.plugins</groupId>
+    <artifactId>maven-surefire-plugin</artifactId>
+    <version>3.5.3</version>
+    <configuration>
+     <skipTests>${skipUnitTests}</skipTests>
+     <excludes>
+      <exclude>**/*ApiIT.java</exclude>
+     </excludes>
+    </configuration>
+   </plugin>
+   <plugin>
+    <groupId>org.apache.maven.plugins</groupId>
+    <artifactId>maven-failsafe-plugin</artifactId>
+    <version>3.5.3</version>
+    <configuration>
+     <includes>
+      <include>**/*ApiIT.java</include>
+     </includes>
+    </configuration>
+    <executions>
+     <execution>
+      <goals>
+       <goal>integration-test</goal>
+       <goal>verify</goal>
+      </goals>
+     </execution>
+    </executions>
+   </plugin>
+  </plugins>
+ </build>
 
 </project>
