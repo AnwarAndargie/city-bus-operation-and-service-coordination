@@ -142,10 +142,11 @@ Query:
 
 Behavior:
 
+- passengers access route/stop data only through search and search suggestions
 - route number/stop name/keyword search
 - pinyin and initial-letter matching
 - deduplication before pagination
-- ranking by frequency priority + stop popularity
+- ranking formula is `finalScore = (frequencyPriority x frequencyPriorityWeight) + (stopPopularity x stopPopularityWeight)`
 
 Response data:
 
@@ -156,8 +157,8 @@ Response data:
       "stopId": 210,
       "stopName": "Central Park Stop",
       "routeNumbers": ["12", "23"],
-      "frequencyScore": 0.91,
-      "popularityScore": 0.87,
+      "frequencyPriority": 0.91,
+      "stopPopularity": 0.87,
       "finalScore": 0.894
     }
   ],
@@ -168,11 +169,54 @@ Response data:
 }
 ```
 
+### POST `/passenger/reservations`
+
+Role: `PASSENGER`
+
+Purpose:
+
+- called from the search results `Reserve/Check-in` action
+- always creates a `Reservation` record
+
+Request:
+
+```json
+{
+  "stopId": 210,
+  "routeNumber": "12",
+  "scheduledStartTime": "2026-03-24T10:30:00Z"
+}
+```
+
+Response data:
+
+```json
+{
+  "id": 501,
+  "stopId": 210,
+  "stopName": "Central Park Stop",
+  "routeNumber": "12",
+  "scheduledStartTime": "2026-03-24T10:30:00Z",
+  "status": "RESERVED",
+  "createdAt": "2026-03-24T10:00:00Z"
+}
+```
+
+### GET `/passenger/reservations`
+
+Role: `PASSENGER`
+
+Query:
+
+- pagination params
+
+Returns the passenger reservation list for the journey flow `Search -> Results -> Optional Reserve -> Preferences -> Message Center`.
+
 ### GET `/passenger/preferences/notifications`
 
 Role: `PASSENGER`
 
-Returns reminder toggle + DND period + lead minutes.
+Returns in-platform notification preference toggle + DND period + reminder lead minutes.
 
 ### PUT `/passenger/preferences/notifications`
 
@@ -186,15 +230,18 @@ Request:
   "dndEnabled": true,
   "dndStart": "22:00",
   "dndEnd": "07:00",
-  "remindBeforeMinutes": 10,
-  "missedCheckinAfterMinutes": 5
+  "remindBeforeMinutes": 10
 }
 ```
 
 Validation:
 
 - reminder minutes > 0
-- missed check-in minutes > 0
+
+Rules:
+
+- all notifications are in-platform only
+- missed check-in timing is fixed by system logic at 5 minutes after scheduled start time
 
 ### GET `/passenger/messages`
 
@@ -205,7 +252,7 @@ Query:
 - `status` optional (`UNREAD|READ|ARCHIVED`)
 - pagination params
 
-Returns paginated message center entries.
+Returns paginated in-platform message center entries.
 
 ### PATCH `/passenger/messages/{messageId}/read`
 
@@ -225,13 +272,17 @@ Query:
 - `status` optional
 - pagination params
 
-Returns task dashboard data.
+Returns system-created dispatcher approval tasks only.
 
 ### GET `/dispatcher/tasks/{taskId}`
 
 Role: `DISPATCHER`
 
-Returns full task payload, process state, assignees, history.
+Returns full task payload, process state, workflow instance, deadline, and history.
+
+Rule:
+
+- when a dispatcher opens a pending task, the workflow automatically moves to `UNDER_REVIEW`
 
 ### POST `/dispatcher/tasks/{taskId}/approve`
 
@@ -241,8 +292,7 @@ Request:
 
 ```json
 {
-  "comment": "Reviewed and approved",
-  "decision": "APPROVE"
+  "comment": "Reviewed and approved"
 }
 ```
 
@@ -272,6 +322,14 @@ Request:
 }
 ```
 
+Rules:
+
+- dispatchers only process system-created tasks by `approve`, `reject`, `return`, or `batch`
+- task states: `PENDING -> UNDER_REVIEW -> APPROVED|REJECTED|RETURNED`
+- some task categories can require joint approval; interim approvals keep task in `UNDER_REVIEW` until required approver count is reached
+- tasks flagged with abnormal-cleaning branches can auto-route approved decisions to `RETURNED` for resubmission
+- any task still in `PENDING` or `UNDER_REVIEW` after 24 hours triggers an escalation alert
+
 ## 5. Administrator APIs
 
 ### Notification Templates
@@ -282,6 +340,10 @@ Request:
 - DELETE `/admin/templates/{templateId}`
 
 Template fields include `code`, `title`, `body`, `sensitivityLevel`, `enabled`.
+
+Rule:
+
+- any Admin create/update/delete automatically creates a dispatcher approval task
 
 ### Sorting Rule Weights
 
@@ -298,12 +360,21 @@ Request example:
 }
 ```
 
+Rule:
+
+- the search ranking formula uses these exact weights: `finalScore = (frequencyPriority x frequencyPriorityWeight) + (stopPopularity x stopPopularityWeight)`
+- each Admin update automatically creates a dispatcher approval task
+
 ### Field Standard Dictionaries
 
 - GET `/admin/dictionaries`
 - POST `/admin/dictionaries`
 - PUT `/admin/dictionaries/{dictionaryId}`
 - DELETE `/admin/dictionaries/{dictionaryId}`
+
+Rule:
+
+- any Admin create/update/delete automatically creates a dispatcher approval task
 
 ## 6. Data Integration APIs
 
@@ -312,6 +383,14 @@ Request example:
 Role: `ADMIN`
 
 Triggers parsing/cleaning pipeline for HTML or JSON payload references.
+
+Rules:
+
+- only `ADMIN` may trigger import
+- import changes automatically create dispatcher tasks
+- abnormal cleaning results automatically create dispatcher tasks
+- source-type parsing is strict (`HTML` template rows and structured `JSON` records)
+- each import persists a field mapping version snapshot and per-field cleaning audit records
 
 ### GET `/admin/integration/jobs`
 
@@ -327,17 +406,26 @@ Returns parsing, mapping, cleaning, and persistence audit details.
 
 ## 7. Workflow APIs
 
-### POST `/dispatcher/workflows/instances`
-
-Creates process instance from category-specific definition.
-
 ### GET `/dispatcher/workflows/instances/{instanceId}`
 
-Returns process graph progress and active nodes.
+Returns workflow progress for a system-created approval task.
+
+Response data:
+
+```json
+{
+  "id": 9001,
+  "taskId": 101,
+  "definitionCode": "ADMIN_CONFIGURATION_CHANGE",
+  "status": "UNDER_REVIEW",
+  "deadlineAt": "2026-03-25T10:00:00Z",
+  "updatedAt": "2026-03-24T11:00:00Z"
+}
+```
 
 ### GET `/dispatcher/workflows/instances/{instanceId}/history`
 
-Returns ordered transitions including joint/parallel branch outcomes.
+Returns ordered transitions for the simple state machine.
 
 ## 8. Observability APIs
 
@@ -349,7 +437,7 @@ Alias to Actuator health for local operations.
 
 Role: `ADMIN`
 
-Returns current queue backlog, API latency summary, alert triggers.
+Returns measured queue backlog (sum of internal queues), measured API latency summary, and threshold alert state.
 
 ### GET `/system/alerts`
 
@@ -365,6 +453,13 @@ Internal exchanges/queues (names are fixed contracts):
 - queue: `busnexus.notifications`
 - queue: `busnexus.workflow`
 - queue: `busnexus.escalation`
+
+Queue rules:
+
+- notification events are published to RabbitMQ first
+- a scheduled consumer runs every minute and writes eligible messages to the in-platform message center
+- the scheduled consumer respects notification enablement and DND window
+- workflow and escalation events are also consumed internally for audit and alert processing
 
 Event envelope:
 
@@ -384,6 +479,8 @@ Event envelope:
 - high sensitivity masks personal or location details
 - authorization failures return `403`
 - unauthenticated access returns `401`
+- no live tracking APIs
+- no payment APIs
 
 ## 11. Status and Error Codes
 

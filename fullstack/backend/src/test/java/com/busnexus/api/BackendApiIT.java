@@ -27,7 +27,9 @@ class BackendApiIT {
 
     private String adminToken;
     private String passengerToken;
+    private String passengerTwoToken;
     private String dispatcherToken;
+    private String dispatcherTwoToken;
     private Long messageId;
     private Long templateId;
     private Long dictionaryId;
@@ -37,7 +39,9 @@ class BackendApiIT {
         waitForHealth();
         adminToken = login("admin01", "password");
         passengerToken = login("passenger01", "password");
+        passengerTwoToken = login("passenger02", "password");
         dispatcherToken = login("dispatcher01", "password");
+        dispatcherTwoToken = login("dispatcher02", "password");
     }
 
     @Test
@@ -46,6 +50,10 @@ class BackendApiIT {
         JsonNode invalidLogin = exchange("POST", "/api/v1/auth/login", null,
                 json("username", "admin01", "password", "wrongpass"), 401);
         assertEquals("AUTH_FAILED", invalidLogin.path("errorCode").asText());
+
+        JsonNode disabledLogin = exchange("POST", "/api/v1/auth/login", null,
+                json("username", "disabled01", "password", "password"), 403);
+        assertEquals("AUTH_FAILED", disabledLogin.path("errorCode").asText());
 
         exchange("POST", "/api/v1/auth/login", null,
                 json("username", "admin01", "password", "short"), 400);
@@ -65,6 +73,13 @@ class BackendApiIT {
         JsonNode search = exchange("GET", "/api/v1/passenger/search?q=central&page=1&size=20", passengerToken, null, 200);
         assertTrue(search.path("data").path("items").size() >= 1);
         assertTrue(search.path("data").path("items").get(0).has("finalScore"));
+        assertEquals(uniqueIds(search.path("data").path("items")).size(), search.path("data").path("items").size());
+
+        JsonNode outOfRangePage = exchange("GET", "/api/v1/passenger/search?q=central&page=999&size=20", passengerToken, null, 200);
+        assertEquals(0, outOfRangePage.path("data").path("items").size());
+
+        JsonNode maxBoundaryPage = exchange("GET", "/api/v1/passenger/search?q=central&page=1&size=100", passengerToken, null, 200);
+        assertTrue(maxBoundaryPage.path("data").path("items").size() <= 100);
 
         JsonNode suggestions = exchange("GET", "/api/v1/passenger/search/suggestions?q=central&limit=10", passengerToken, null, 200);
         assertTrue(suggestions.path("data").size() >= 1);
@@ -97,6 +112,8 @@ class BackendApiIT {
         exchange("PATCH", "/api/v1/passenger/messages/" + messageId + "/read", passengerToken, null, 200);
         JsonNode updated = exchange("GET", "/api/v1/passenger/messages?page=1&size=20", passengerToken, null, 200);
         assertEquals("READ", findById(updated.path("data").path("items"), messageId).path("status").asText());
+
+        exchange("PATCH", "/api/v1/passenger/messages/" + messageId + "/read", passengerTwoToken, null, 403);
     }
 
     @Test
@@ -110,8 +127,11 @@ class BackendApiIT {
                 json("stopId", 1, "routeNumber", "12", "scheduledStartTime", scheduled), 200);
         long reservationId = created.path("data").path("id").asLong();
 
+        exchange("POST", "/api/v1/passenger/reservations", passengerToken,
+                json("stopId", 1, "routeNumber", "12", "scheduledStartTime", scheduled), 200);
+
         JsonNode after = exchange("GET", "/api/v1/passenger/reservations?page=1&size=20", passengerToken, null, 200);
-        assertEquals(beforeTotal + 1, after.path("data").path("total").asLong());
+        assertEquals(beforeTotal + 2, after.path("data").path("total").asLong());
         assertEquals("RESERVED", findById(after.path("data").path("items"), reservationId).path("status").asText());
 
         exchange("POST", "/api/v1/passenger/reservations", passengerToken,
@@ -198,14 +218,74 @@ class BackendApiIT {
         int tasksBefore = listTasks().size();
 
         JsonNode imported = exchange("POST", "/api/v1/admin/integration/import", adminToken,
-                json("sourceType", "JSON", "payload", "abnormal warning payload"), 200);
+                json("sourceType", "JSON", "payload",
+                        "{\"records\":[{\"routeNumber\":\"55\",\"routeName\":\"River Loop\",\"stopName\":\"North Gate\",\"address\":\"North Rd\",\"apartmentType\":\"studio\",\"area\":\"58 sqm\",\"price\":\"120 yuan/day\",\"note\":\"abnormal warning\"}]}"), 200);
         assertTrue(imported.path("data").path("abnormalCleaningDetected").asBoolean());
         assertEquals(jobsBefore.path("data").path("total").asLong() + 1,
                 exchange("GET", "/api/v1/admin/integration/jobs?page=1&size=100", adminToken, null, 200).path("data").path("total").asLong());
         assertTrue(listTasks().size() >= tasksBefore + 2);
 
+        long jobId = imported.path("data").path("id").asLong();
+        JsonNode job = exchange("GET", "/api/v1/admin/integration/jobs/" + jobId, adminToken, null, 200);
+        assertEquals("SUCCESS", job.path("data").path("status").asText());
+
         exchange("POST", "/api/v1/admin/integration/import", adminToken,
                 json("sourceType", "JSON"), 400);
+    }
+
+    @Test
+    @Order(8)
+    void jointApprovalShouldRejectDuplicateApproverAndRequireSecondDispatcher() throws Exception {
+        Long jointTaskId = createJointApprovalTask();
+
+        exchange("POST", "/api/v1/dispatcher/tasks/" + jointTaskId + "/approve", dispatcherToken,
+                json("comment", "first approval"), 200);
+        JsonNode afterFirst = exchange("GET", "/api/v1/dispatcher/tasks/" + jointTaskId, dispatcherToken, null, 200);
+        assertEquals("UNDER_REVIEW", afterFirst.path("data").path("status").asText());
+
+        JsonNode duplicate = exchange("POST", "/api/v1/dispatcher/tasks/" + jointTaskId + "/approve", dispatcherToken,
+                json("comment", "duplicate approval"), 400);
+        assertEquals("WORKFLOW_TRANSITION_INVALID", duplicate.path("errorCode").asText());
+
+        exchange("POST", "/api/v1/dispatcher/tasks/" + jointTaskId + "/approve", dispatcherTwoToken,
+                json("comment", "second approval"), 200);
+        JsonNode finalState = exchange("GET", "/api/v1/dispatcher/tasks/" + jointTaskId, dispatcherTwoToken, null, 200);
+        assertEquals("APPROVED", finalState.path("data").path("status").asText());
+    }
+
+    @Test
+    @Order(9)
+    void batchOperationShouldRollbackWhenOneTaskIsMissing() throws Exception {
+        Long batchTaskA = createDictionaryTask("BATCH_ROLLBACK", "KEY_ROLLBACK_A");
+        Long batchTaskB = createDictionaryTask("BATCH_ROLLBACK", "KEY_ROLLBACK_B");
+
+        exchange("POST", "/api/v1/dispatcher/tasks/batch", dispatcherToken,
+                json("taskIds", List.of(batchTaskA, 999999L, batchTaskB), "action", "APPROVE", "comment", "rollback check"), 404);
+
+        JsonNode listing = exchange("GET", "/api/v1/dispatcher/tasks?page=1&size=100", dispatcherToken, null, 200)
+                .path("data").path("items");
+        assertEquals("PENDING", findById(listing, batchTaskA).path("status").asText());
+        assertEquals("PENDING", findById(listing, batchTaskB).path("status").asText());
+    }
+
+    @Test
+    @Order(10)
+    void workflowEndpointsShouldBlockNonOwnerDispatcherFromAssignedInstances() throws Exception {
+        Long taskId = createTemplateTask("WF_OWNER_GUARD", "Workflow owner guard");
+        JsonNode ownedDetail = exchange("GET", "/api/v1/dispatcher/tasks/" + taskId, dispatcherToken, null, 200);
+        long workflowInstanceId = ownedDetail.path("data").path("workflowInstanceId").asLong();
+        assertTrue(workflowInstanceId > 0);
+
+        exchange("GET", "/api/v1/dispatcher/workflows/instances/" + workflowInstanceId, dispatcherTwoToken, null, 403);
+        exchange("GET", "/api/v1/dispatcher/workflows/instances/" + workflowInstanceId + "/history", dispatcherTwoToken, null, 403);
+        exchange("GET", "/api/v1/dispatcher/workflows/instances/" + workflowInstanceId, dispatcherToken, null, 200);
+    }
+
+    @Test
+    @Order(11)
+    void systemDiagnosticsShouldRequireAdminRole() throws Exception {
+        exchange("GET", "/api/v1/system/diagnostics", passengerToken, null, 403);
+        exchange("GET", "/api/v1/system/diagnostics", adminToken, null, 200);
     }
 
     private void waitForHealth() throws Exception {
@@ -293,11 +373,30 @@ class BackendApiIT {
         return latestPendingTaskId(beforeIds);
     }
 
+    private Long createJointApprovalTask() throws Exception {
+        List<Long> beforeIds = listTasks();
+        exchange("POST", "/api/v1/admin/integration/import", adminToken,
+                json("sourceType", "JSON", "payload",
+                        "{\"records\":[{\"routeNumber\":\"77\",\"routeName\":\"Joint Loop\",\"stopName\":\"Joint Stop\",\"address\":\"Joint Road\",\"area\":\"45 sqm\",\"price\":\"4200 yuan/month\"}]}"), 200);
+        return latestPendingTaskId(beforeIds);
+    }
+
     private JsonNode json(Object... keyValues) {
         var node = objectMapper.createObjectNode();
         for (int i = 0; i < keyValues.length; i += 2) {
             node.set(String.valueOf(keyValues[i]), objectMapper.valueToTree(keyValues[i + 1]));
         }
         return node;
+    }
+
+    private List<Long> uniqueIds(JsonNode items) {
+        List<Long> ids = new ArrayList<>();
+        for (JsonNode item : items) {
+            long id = item.path("stopId").asLong();
+            if (!ids.contains(id)) {
+                ids.add(id);
+            }
+        }
+        return ids;
     }
 }

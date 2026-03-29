@@ -53,4 +53,29 @@ class WorkflowEscalationSchedulerTest {
         verify(taskRepository).save(task);
         verify(eventPublisher).publishEscalation(eq("TASK_TIMEOUT_ESCALATION"), any(), any());
     }
+
+    @Test
+    void shouldNotCreateDuplicateEscalationsAcrossRepeatedScans() {
+        TaskEntity task = new TaskEntity();
+        task.setCategory("DATA_IMPORT_CHANGE");
+        task.setStatus("UNDER_REVIEW");
+        task.setDeadlineAt(OffsetDateTime.now().minusMinutes(5));
+        try {
+            var field = TaskEntity.class.getDeclaredField("id");
+            field.setAccessible(true);
+            field.set(task, 102L);
+        } catch (ReflectiveOperationException ex) {
+            throw new RuntimeException(ex);
+        }
+
+        when(taskRepository.findByStatusInAndDeadlineAtBeforeAndEscalationAlertSentFalse(any(), any()))
+                .thenReturn(List.of(task))
+                .thenReturn(List.of());
+
+        scheduler.scanTimeoutTasks();
+        scheduler.scanTimeoutTasks();
+
+        verify(systemAlertRepository, times(1)).save(any());
+        verify(eventPublisher, times(1)).publishEscalation(eq("TASK_TIMEOUT_ESCALATION"), any(), any());
+    }
 }

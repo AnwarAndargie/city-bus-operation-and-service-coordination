@@ -1,9 +1,4 @@
-export interface AuthHeaders {
-  Authorization?: string
-  'X-Trace-Id': string
-}
-
-export function buildAuthHeaders(token: string | null, traceId: string): AuthHeaders {
+export function buildAuthHeaders(token: string | null, traceId: string): Record<string, string> {
   return token
     ? {
         Authorization: `Bearer ${token}`,

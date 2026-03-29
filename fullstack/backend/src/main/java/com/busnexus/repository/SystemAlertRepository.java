@@ -7,4 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface SystemAlertRepository extends JpaRepository<SystemAlertEntity, Long> {
     Page<SystemAlertEntity> findAllByOrderByCreatedAtDesc(Pageable pageable);
+
+    boolean existsByAlertTypeAndStatus(String alertType, String status);
 }

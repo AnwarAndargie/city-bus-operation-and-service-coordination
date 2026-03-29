@@ -6,7 +6,7 @@ import { resolveErrorMessage, unwrapApiResponse } from './api-response.util'
 
 @Injectable({ providedIn: 'root' })
 export class ApiClientService {
-  private readonly baseUrl = 'http://localhost:8080/api/v1'
+  private readonly baseUrl = this.resolveBaseUrl()
 
   constructor(private readonly http: HttpClient) {}
 
@@ -48,5 +48,18 @@ export class ApiClientService {
   private handle(err: HttpErrorResponse): Observable<never> {
     const message = resolveErrorMessage(err)
     return throwError(() => new Error(message))
+  }
+
+  private resolveBaseUrl(): string {
+    const browserGlobal = globalThis as { __BUSNEXUS_API_BASE__?: string; location?: Location }
+    if (browserGlobal.__BUSNEXUS_API_BASE__) {
+      return browserGlobal.__BUSNEXUS_API_BASE__.replace(/\/$/, '')
+    }
+
+    const location = browserGlobal.location
+    if (!location) {
+      return 'http://localhost:8080/api/v1'
+    }
+    return `${location.protocol}//${location.hostname}:8080/api/v1`
   }
 }

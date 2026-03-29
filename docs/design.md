@@ -10,6 +10,19 @@ BusNexus is a city bus operation and service coordination platform for three rol
 
 This document is the implementation baseline for upcoming development.
 
+## 1.1 Final Resolved Business Decisions (10)
+
+1. Passenger access is search-first and search-only for route/stop discovery; no passenger-facing route management surface exists.
+2. Search ranking is fixed to `finalScore = (frequencyPriority x frequencyPriorityWeight) + (stopPopularity x stopPopularityWeight)` with admin-maintained weight versions.
+3. Duplicate stop candidates are removed by canonical stop identity before pagination to keep result pages stable and deterministic.
+4. Passenger journey is fixed to `Search -> Optional Reserve/Check-in -> Notification Preferences -> Message Center`.
+5. Reminder delivery is in-platform only; default lead time is 10 minutes before scheduled start and missed check-in notice is triggered 5 minutes after scheduled start.
+6. DND is enabled by default (`22:00` to `07:00`) and enforced by the internal scheduled consumer when writing messages.
+7. Dispatcher work items are system-created only and follow the state machine `PENDING -> UNDER_REVIEW -> APPROVED|REJECTED|RETURNED`.
+8. Any pending or under-review dispatcher task older than 24 hours triggers escalation and local alert creation.
+9. Admin configuration changes (templates, sorting weights, dictionaries, integration impacts) always require dispatcher approval through generated workflow tasks.
+10. Data import pipeline supports HTML and JSON sources with configurable mapping, cleaning, versioning, and full auditability; no external channels, payment, or live-tracking scope is included.
+
 ## 2. Technical Baseline
 
 - Frontend: Angular (standalone components)
@@ -27,7 +40,6 @@ This document is the implementation baseline for upcoming development.
 - `backend` (REST APIs + scheduler + workflow engine)
 - `postgres` (business data + audit + config + message records)
 - `rabbitmq` (message fan-out and async orchestration)
-- `postgres-backup` (local periodic dump retention)
 
 ### 3.2 Layering Rules (Backend)
 
@@ -195,6 +207,8 @@ Trigger local alert + diagnostic report when:
 Diagnostic report includes trace samples, slow endpoints, consumer lag, and suggested checks.
 
 ## 9. Data Model Blueprint (Implementation Targets)
+
+The executable database ground truth is defined in `docs/database-schema.md` and implemented through Flyway migrations in `fullstack/backend/src/main/resources/db/migration/`.
 
 Planned primary tables:
 

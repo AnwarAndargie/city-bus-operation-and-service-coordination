@@ -34,3 +34,5 @@ logs/
 # Test artifacts
 **/test-results/
 **/reports/
+**/.summary
+fullstack/test-error.log

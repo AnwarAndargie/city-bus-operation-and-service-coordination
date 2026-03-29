@@ -7,4 +7,6 @@ import java.util.Optional;
 
 public interface CleaningRuleRepository extends JpaRepository<CleaningRuleEntity, Long> {
     Optional<CleaningRuleEntity> findByRuleCode(String ruleCode);
+
+    Optional<CleaningRuleEntity> findFirstByFieldNameAndEnabledTrue(String fieldName);
 }

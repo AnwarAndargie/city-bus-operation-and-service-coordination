@@ -4,6 +4,8 @@ import com.busnexus.entity.SystemAlertEntity;
 import com.busnexus.mq.EventPublisher;
 import com.busnexus.repository.SystemAlertRepository;
 import com.busnexus.repository.TaskRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -14,6 +16,8 @@ import java.util.Map;
 
 @Component
 public class WorkflowEscalationScheduler {
+
+    private static final Logger log = LoggerFactory.getLogger(WorkflowEscalationScheduler.class);
 
     private final TaskRepository taskRepository;
     private final SystemAlertRepository systemAlertRepository;
@@ -43,6 +47,7 @@ public class WorkflowEscalationScheduler {
                     alert.setDetailsJson("{\"taskId\":" + task.getId() + ",\"status\":\"" + task.getStatus() + "\"}");
                     alert.setCreatedAt(OffsetDateTime.now());
                     systemAlertRepository.save(alert);
+                    log.warn("Workflow escalation triggered taskId={} status={}", task.getId(), task.getStatus());
                     eventPublisher.publishEscalation("TASK_TIMEOUT_ESCALATION", MDC.get("traceId"), Map.of("taskId", task.getId(), "status", task.getStatus()));
                 });
     }

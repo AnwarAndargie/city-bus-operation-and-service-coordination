@@ -8,6 +8,8 @@ import com.busnexus.dto.auth.LoginRequest;
 import com.busnexus.dto.auth.LoginResponse;
 import com.busnexus.entity.*;
 import com.busnexus.repository.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -19,6 +21,8 @@ import java.util.UUID;
 
 @Service
 public class AuthService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     private final UserRepository userRepository;
     private final UserRoleRepository userRoleRepository;
@@ -39,6 +43,10 @@ public class AuthService {
     public LoginResponse login(LoginRequest request) {
         UserEntity user = userRepository.findByUsername(request.username())
                 .orElseThrow(() -> new AppException(HttpStatus.UNAUTHORIZED, ErrorCode.AUTH_FAILED, "Invalid credentials"));
+        if (!user.isEnabled()) {
+            log.warn("Login blocked for disabled account username={}", user.getUsername());
+            throw new AppException(HttpStatus.FORBIDDEN, ErrorCode.AUTH_FAILED, "Invalid credentials");
+        }
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new AppException(HttpStatus.UNAUTHORIZED, ErrorCode.AUTH_FAILED, "Invalid credentials");
         }
@@ -52,6 +60,7 @@ public class AuthService {
         userSessionRepository.save(session);
 
         Set<String> roles = Set.copyOf(userRoleRepository.findRoleCodesByUserId(user.getId()));
+        log.info("User login succeeded username={} roles={} sessionExpiresAt={}", user.getUsername(), roles, session.getExpiresAt());
 
         return new LoginResponse(session.getToken(), session.getExpiresAt(),
                 new LoginResponse.UserSummary(user.getId(), user.getUsername(), roles));
